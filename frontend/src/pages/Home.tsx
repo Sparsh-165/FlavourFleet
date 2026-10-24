@@ -2,14 +2,16 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Search, ArrowRight, Utensils, MapPin, Clock, Globe, ChefHat, Loader2, Store, Phone } from 'lucide-react';
 import { toast } from 'sonner';
-import { getAllRestaurants } from '../api/api';
+import { getAllRestaurants, searchRestaurantsByName } from '../api/api';
 import type { RestaurantSummary } from '../types';
 
 function Home() {
-  const [searchId, setSearchId] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
   const [loadingRestaurants, setLoadingRestaurants] = useState(true);
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<RestaurantSummary[] | null>(null);
 
   useEffect(() => {
     const fetchRestaurants = async () => {
@@ -26,14 +28,43 @@ function Home() {
     fetchRestaurants();
   }, []);
 
-  const handleSearch = (e: FormEvent) => {
+  const handleSearch = async (e: FormEvent) => {
     e.preventDefault();
-    const id = searchId.trim();
-    if (!id || isNaN(Number(id)) || Number(id) <= 0) {
-      toast.error('Please enter a valid restaurant ID');
+    const query = searchQuery.trim();
+    if (!query) {
+      toast.error('Please enter a restaurant name or ID');
       return;
     }
-    navigate(`/restaurant/${id}`);
+
+    // If it looks like a numeric ID, navigate directly
+    if (/^\d+$/.test(query) && Number(query) > 0) {
+      navigate(`/restaurant/${query}`);
+      return;
+    }
+
+    // Otherwise search by name
+    setSearching(true);
+    setSearchResults(null);
+    try {
+      const res = await searchRestaurantsByName(query);
+      const results = res.data || [];
+      if (results.length === 1) {
+        // Single match — go directly to that restaurant
+        navigate(`/restaurant/${results[0].id}`);
+      } else {
+        // Multiple matches — show them in-page
+        setSearchResults(results);
+      }
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        toast.error(err?.response?.data?.msg || `No restaurant found with name "${query}"`);
+        setSearchResults([]);
+      } else {
+        toast.error('Something went wrong. Is the backend running?');
+      }
+    } finally {
+      setSearching(false);
+    }
   };
 
   return (
@@ -75,17 +106,18 @@ function Home() {
                   <Search className="w-5 h-5 text-stone-400 ml-5" />
                   <input
                     type="text"
-                    value={searchId}
-                    onChange={(e) => setSearchId(e.target.value)}
-                    placeholder="Enter Restaurant ID to search..."
+                    value={searchQuery}
+                    onChange={(e) => { setSearchQuery(e.target.value); setSearchResults(null); }}
+                    placeholder="Search by restaurant name or ID..."
                     className="flex-1 px-4 py-4 text-stone-700 placeholder-stone-400 focus:outline-none text-base"
                   />
                   <button
                     type="submit"
-                    className="m-2 px-6 py-2.5 bg-gradient-to-r from-brand-500 to-brand-600 text-white font-medium rounded-xl hover:from-brand-600 hover:to-brand-700 transition-all duration-200 shadow-lg shadow-brand-200 hover:shadow-brand-300 flex items-center gap-2"
+                    disabled={searching}
+                    className="m-2 px-6 py-2.5 bg-gradient-to-r from-brand-500 to-brand-600 text-white font-medium rounded-xl hover:from-brand-600 hover:to-brand-700 transition-all duration-200 shadow-lg shadow-brand-200 hover:shadow-brand-300 flex items-center gap-2 disabled:opacity-60"
                   >
-                    Search
-                    <ArrowRight className="w-4 h-4" />
+                    {searching ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Search'}
+                    {!searching && <ArrowRight className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -105,6 +137,92 @@ function Home() {
           </div>
         </div>
       </section>
+      {/* Search Results Section */}
+      {searchResults !== null && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 pt-8">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-display font-bold text-stone-800">Search Results</h2>
+              <p className="text-sm text-stone-500 mt-1">
+                {searchResults.length === 0
+                  ? 'No restaurants matched your search'
+                  : `${searchResults.length} ${searchResults.length === 1 ? 'restaurant' : 'restaurants'} found`}
+              </p>
+            </div>
+            <button
+              onClick={() => { setSearchResults(null); setSearchQuery(''); }}
+              className="text-sm text-stone-500 hover:text-brand-600 transition-colors font-medium"
+            >
+              Clear Results
+            </button>
+          </div>
+
+          {searchResults.length === 0 ? (
+            <div className="text-center py-12 bg-white rounded-2xl border border-stone-100 shadow-sm">
+              <div className="w-16 h-16 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Search className="w-8 h-8 text-stone-300" />
+              </div>
+              <h3 className="text-lg font-semibold text-stone-600 mb-1">No matches found</h3>
+              <p className="text-stone-400 text-sm">Try a different name or search by restaurant ID</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {searchResults.map((r, idx) => (
+                <Link
+                  key={r.id}
+                  to={`/restaurant/${r.id}`}
+                  className="slide-up bg-white rounded-2xl shadow-sm hover:shadow-xl border border-brand-100 hover:border-brand-300 transition-all duration-300 overflow-hidden group ring-2 ring-brand-100"
+                  style={{ animationDelay: `${idx * 80}ms`, animationFillMode: 'backwards' }}
+                >
+                  <div className="h-2 bg-gradient-to-r from-brand-400 via-brand-500 to-orange-400 group-hover:from-brand-500 group-hover:to-orange-500 transition-all" />
+                  <div className="p-6">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-3">
+                          <div className="w-11 h-11 bg-gradient-to-br from-brand-400 to-brand-600 rounded-xl flex items-center justify-center shadow-md shadow-brand-200 group-hover:scale-110 transition-transform">
+                            <Utensils className="w-5 h-5 text-white" />
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-semibold text-stone-800 group-hover:text-brand-600 transition-colors">
+                              {r.name}
+                            </h3>
+                            <p className="text-xs text-stone-400">ID: #{r.id}</p>
+                          </div>
+                        </div>
+                        <div className="space-y-2 mt-4">
+                          {r.phoneNumber && (
+                            <div className="flex items-center gap-2 text-sm text-stone-500">
+                              <Phone className="w-3.5 h-3.5 text-stone-400" />
+                              {r.phoneNumber}
+                            </div>
+                          )}
+                          {r.country && (
+                            <div className="flex items-center gap-2 text-sm text-stone-500">
+                              <Globe className="w-3.5 h-3.5 text-stone-400" />
+                              {r.country}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-5 pt-4 border-t border-dashed border-stone-200 flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 text-sm text-stone-500">
+                        <ChefHat className="w-4 h-4 text-brand-400" />
+                        <span className="font-medium">{r.menuItemCount}</span>
+                        <span>{r.menuItemCount === 1 ? 'dish' : 'dishes'}</span>
+                      </div>
+                      <span className="text-xs font-medium text-brand-500 group-hover:text-brand-600 flex items-center gap-1 transition-colors">
+                        View Menu
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Browse Restaurants Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">

@@ -27,9 +27,17 @@ public class GlobalExceptionHandler {
     }
 
 
-    @ExceptionHandler(exception = NoSuchRestaurantException.class)
+    @ExceptionHandler(exception = NoSuchRestaurantException.NoSuchRestaurantExistException.class)
     @ResponseStatus(value = HttpStatus.BAD_REQUEST)
     public ErrorDTO noSuchRestaurantExistException(NoSuchRestaurantException.NoSuchRestaurantExistException e){
+        ErrorDTO errorDTO = new ErrorDTO();
+        errorDTO.setMsg(e.getMessage());
+        return errorDTO;
+    }
+
+    @ExceptionHandler(exception = NoSuchRestaurantException.class)
+    @ResponseStatus(value = HttpStatus.NOT_FOUND)
+    public ErrorDTO noSuchRestaurantException(NoSuchRestaurantException e){
         ErrorDTO errorDTO = new ErrorDTO();
         errorDTO.setMsg(e.getMessage());
         return errorDTO;

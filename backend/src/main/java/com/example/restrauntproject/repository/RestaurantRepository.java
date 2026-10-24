@@ -13,6 +13,8 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long> {
 
     Restaurant findByPhone(String phoneNumber);
 
+    List<Restaurant> findByNameContainingIgnoreCase(String name);
+
 
 
     @Query(value = "  select r.* from restaurant r inner join address " +

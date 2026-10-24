@@ -27,6 +27,9 @@ export const addRestaurant = (data: RestaurantRequest) => API.post<Restaurant>('
 
 export const getRestaurant = (id: string | number) => API.get<Restaurant>(`/restaurant/${id}`);
 
+export const searchRestaurantsByName = (name: string) =>
+  API.get<RestaurantSummary[]>('/restaurant/search', { params: { name } });
+
 export const getAllRestaurants = () => API.get<RestaurantSummary[]>('/restaurant');
 
 // Menu Item APIs

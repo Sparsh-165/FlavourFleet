@@ -22,6 +22,11 @@ public class RestaurantController {
         return restaurantService.addRestaurant(restaurantRequestDTO);
     }
 
+    @GetMapping("/search")
+    public List<RestaurantSummaryDTO> searchRestaurants(@RequestParam String name){
+        return restaurantService.searchByName(name);
+    }
+
     @GetMapping("/{id}")
     public RestaurantResponseDTO getRestaurant(@PathVariable Long id){
         return restaurantService.getRestaurant(id);

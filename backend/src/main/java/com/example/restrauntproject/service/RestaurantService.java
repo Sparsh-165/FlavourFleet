@@ -132,7 +132,8 @@ public class RestaurantService {
         Restaurant restaurant =  restaurantRepository.findById(id).orElse(null);
 
         if(restaurant == null){
-            return null;
+            throw new com.example.restrauntproject.exception.NoSuchRestaurantException(
+                    "No restaurant found with id: " + id);
         }
         return  convertRestaurantToRestaurantResponseDTO(restaurant);
     }
@@ -155,6 +156,28 @@ public class RestaurantService {
         return summaries;
     }
 
+    public List<RestaurantSummaryDTO> searchByName(String name) {
+        List<Restaurant> restaurants = restaurantRepository.findByNameContainingIgnoreCase(name);
+
+        if (restaurants.isEmpty()) {
+            throw new com.example.restrauntproject.exception.NoSuchRestaurantException(
+                    "No restaurant found with name: " + name);
+        }
+
+        List<RestaurantSummaryDTO> summaries = new ArrayList<>();
+        for (Restaurant restaurant : restaurants) {
+            RestaurantSummaryDTO summary = new RestaurantSummaryDTO();
+            summary.setId(restaurant.getId());
+            summary.setName(restaurant.getName());
+            summary.setPhoneNumber(restaurant.getPhone());
+            summary.setCountry(restaurant.getAddress() != null ? restaurant.getAddress().getCountry() : null);
+            summary.setMenuItemCount(restaurant.getMenuItemList() != null ? restaurant.getMenuItemList().size() : 0);
+            summaries.add(summary);
+        }
+
+        return summaries;
+    }
+
 
     public RestaurantResponseDTO convertRestaurantToRestaurantResponseDTO(Restaurant restaurant) {
         RestaurantResponseDTO restaurantResponseDTO = new RestaurantResponseDTO();
@@ -164,8 +187,12 @@ public class RestaurantService {
         restaurantResponseDTO.setName(restaurant.getName());
         restaurantResponseDTO.setId(restaurant.getId());
         restaurantResponseDTO.setPhoneNumber(restaurant.getPhone());
-        restaurantResponseDTO.setCountry(restaurant.getAddress().getCountry());
-        restaurantResponseDTO.setStreetLine1(restaurant.getAddress().getStreetLine1());
+        if (restaurant.getAddress() != null) {
+            restaurantResponseDTO.setCountry(restaurant.getAddress().getCountry());
+            restaurantResponseDTO.setStreetLine1(restaurant.getAddress().getStreetLine1());
+            restaurantResponseDTO.setStreetLine2(restaurant.getAddress().getStreetLine2());
+            restaurantResponseDTO.setPinCode(restaurant.getAddress().getPinCode());
+        }
 
 
         List<MenuItemResponseDTO> menuItemResponseDTOList = new ArrayList<>();
