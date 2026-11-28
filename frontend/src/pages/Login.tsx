@@ -15,7 +15,6 @@ import {
   LogIn,
   UserPlus,
   Sparkles,
-  Code2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { loginUser, registerUser } from '../api/api';
@@ -76,15 +75,6 @@ function Login({ onLogin }: LoginProps) {
     toast.info('Demo credentials filled!');
   };
 
-  // Quick helper to fill dev login credentials
-  const fillDevLogin = () => {
-    setLoginForm({
-      email: 'dev@flavourfleet.com',
-      phoneNumber: '1234567890',
-    });
-    toast.info('Dev account credentials filled!');
-  };
-
   // Quick helper to fill sample registration details
   const fillDemoRegister = () => {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -127,8 +117,10 @@ function Login({ onLogin }: LoginProps) {
     } catch (err: any) {
       if (err.response?.status === 401) {
         toast.error('No account found with this email and phone number. Please register first.');
+      } else if (!err.response || err.response?.status === 404) {
+        toast.error('Unable to reach the login server. Please ensure the FlavourFleet backend and frontend are running.');
       } else {
-        toast.error(err.response?.data?.message || 'Login failed. Please check your credentials and try again.');
+        toast.error(err.response?.data?.msg || err.response?.data?.message || 'Login failed. Please check your credentials and try again.');
       }
     } finally {
       setLoading(false);
@@ -138,24 +130,35 @@ function Login({ onLogin }: LoginProps) {
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
 
+    const trimmed = {
+      ...registerForm,
+      name: registerForm.name.trim(),
+      email: registerForm.email.trim(),
+      phoneNumber: registerForm.phoneNumber.trim(),
+      streetLine1: registerForm.streetLine1.trim(),
+      streetLine2: registerForm.streetLine2.trim(),
+      country: registerForm.country.trim(),
+      pinCode: registerForm.pinCode.trim(),
+    };
+
     // Basic validation
-    if (!registerForm.name.trim()) { toast.error('Name is required'); return; }
-    if (!registerForm.email.trim()) { toast.error('Email is required'); return; }
-    if (!/^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$/.test(registerForm.email)) { toast.error('Invalid email format'); return; }
-    if (!registerForm.phoneNumber.trim()) { toast.error('Phone number is required'); return; }
-    if (!/^\d{10}$/.test(registerForm.phoneNumber)) { toast.error('Phone number must be exactly 10 digits'); return; }
-    if (!registerForm.streetLine1.trim()) { toast.error('Street address is required'); return; }
-    if (!registerForm.country.trim()) { toast.error('Country is required'); return; }
-    if (!registerForm.pinCode.trim()) { toast.error('Pin code is required'); return; }
-    if (!/^\d{6}$/.test(registerForm.pinCode)) { toast.error('Pin code must be 6 digits (e.g. 560001)'); return; }
-    if (!registerForm.latitude || !registerForm.longitude) { toast.error('Latitude and Longitude are required'); return; }
+    if (!trimmed.name) { toast.error('Name is required'); return; }
+    if (!trimmed.email) { toast.error('Email is required'); return; }
+    if (!/^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$/.test(trimmed.email)) { toast.error('Invalid email format'); return; }
+    if (!trimmed.phoneNumber) { toast.error('Phone number is required'); return; }
+    if (!/^\d{10}$/.test(trimmed.phoneNumber)) { toast.error('Phone number must be exactly 10 digits'); return; }
+    if (!trimmed.streetLine1) { toast.error('Street address is required'); return; }
+    if (!trimmed.country) { toast.error('Country is required'); return; }
+    if (!trimmed.pinCode) { toast.error('Pin code is required'); return; }
+    if (!/^\d{6}$/.test(trimmed.pinCode)) { toast.error('Pin code must be 6 digits (e.g. 560001)'); return; }
+    if (!trimmed.latitude || !trimmed.longitude) { toast.error('Latitude and Longitude are required'); return; }
 
     setLoading(true);
     try {
       const payload = {
-        ...registerForm,
-        latitude: parseFloat(registerForm.latitude),
-        longitude: parseFloat(registerForm.longitude),
+        ...trimmed,
+        latitude: parseFloat(trimmed.latitude),
+        longitude: parseFloat(trimmed.longitude),
       };
       const res = await registerUser(payload);
       if (res.data && res.data.name) {
@@ -259,26 +262,15 @@ function Login({ onLogin }: LoginProps) {
                   </div>
                 </div>
 
-                {/* Quick Auto-Fill Buttons */}
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={fillDemoLogin}
-                    className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                    Auto-fill Demo (alex@flavourfleet.com / 9876543210)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={fillDevLogin}
-                    className="w-full py-2 px-3 bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-200 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Code2 className="w-3.5 h-3.5 text-violet-600" />
-                    Auto-fill Dev (dev@flavourfleet.com / 1234567890)
-                  </button>
-                </div>
+                {/* Quick Auto-Fill Demo Button */}
+                <button
+                  type="button"
+                  onClick={fillDemoLogin}
+                  className="w-full py-2 px-3 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  Auto-fill Demo (alex@flavourfleet.com / 9876543210)
+                </button>
 
                 {/* Login Button */}
                 <button

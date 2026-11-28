@@ -46,7 +46,7 @@ public class UserService {
         email = email.trim();
         phoneNumber = phoneNumber.trim();
 
-        User user = userRepository.findByEmailAndPhoneNumber(email, phoneNumber);
+        User user = userRepository.findFirstByEmailIgnoreCaseAndPhoneNumber(email, phoneNumber);
 
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(null);
@@ -58,9 +58,25 @@ public class UserService {
 
     public ResponseEntity<UserResponseDTO> addUser(UserRequestDTO userRequestDTO) {
 
+        if (userRequestDTO != null) {
+            if (userRequestDTO.getName() != null) userRequestDTO.setName(userRequestDTO.getName().trim());
+            if (userRequestDTO.getEmail() != null) userRequestDTO.setEmail(userRequestDTO.getEmail().trim());
+            if (userRequestDTO.getPhoneNumber() != null) userRequestDTO.setPhoneNumber(userRequestDTO.getPhoneNumber().trim());
+            if (userRequestDTO.getStreetLine1() != null) userRequestDTO.setStreetLine1(userRequestDTO.getStreetLine1().trim());
+            if (userRequestDTO.getStreetLine2() != null) userRequestDTO.setStreetLine2(userRequestDTO.getStreetLine2().trim());
+            if (userRequestDTO.getCountry() != null) userRequestDTO.setCountry(userRequestDTO.getCountry().trim());
+            if (userRequestDTO.getPinCode() != null) userRequestDTO.setPinCode(userRequestDTO.getPinCode().trim());
+            if (userRequestDTO.getLabel() != null) userRequestDTO.setLabel(userRequestDTO.getLabel().trim());
+        }
+
         if (!validateUserRequest(userRequestDTO)){
-            return ResponseEntity.badRequest().body(new UserResponseDTO());
-        };
+            throw new InvalidRequestException("Invalid registration details. Please check all required fields.");
+        }
+
+        if (userRepository.findFirstByEmailIgnoreCaseAndPhoneNumber(
+                userRequestDTO.getEmail(), userRequestDTO.getPhoneNumber()) != null) {
+            throw new InvalidRequestException("An account with this email and phone number already exists.");
+        }
 
         User user = new User();
 
